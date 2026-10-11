@@ -278,23 +278,105 @@ while True:
         if vdirect is None:
             print("Measure Vdirect before starting Vsite measurements.")
         else:
-            # Find the first position that has no Vsite array yet
-            next_index = None
-            for index in range(len(POSITIONS)):
-                if site_data[index] is None:
-                    next_index = index
+            # Stay in this menu until the operator decides to go back
+            while True:
+                completed_count = 0
+                next_index = None
+
+                # Each entry in site_data matches the position at the same index
+                # None means that position has not been measured yet
+                for index in range(len(POSITIONS)):
+                    if site_data[index] is None and next_index is None:
+                        next_index = index
+
+                    if site_data[index] is not None:
+                        completed_count += 1
+
+                # building a status bar lol
+                bar = "|" * completed_count
+                bar += "." * (len(POSITIONS) - completed_count)
+
+                print()
+                print("-" * 50)
+                print("POSITIONAL MEASUREMENT MATRIX")
+                print("-" * 50)
+                print("Current Progress: [" + bar + "]",
+                      str(completed_count) + "/" + str(len(POSITIONS)),
+                      "Complete")
+
+                if next_index is None:
+                    print("All positions have been measured.")
+                    print("1. No unfinished position")
+                else:
+                    location, tx_name, polarization, height = POSITIONS[next_index]
+                    print("Next recommendation:", location, "-", tx_name)
+                    print("1. Proceed with recommendation")
+
+                print("2. Manually choose a position to measure or overwrite")
+                print("3. Back to the Main Menu")
+
+                action = input("Choose an action: ").strip().lower()
+
+                if action == "1":
+                    if next_index is None:
+                        print("There are no unfinished positions.")
+                        continue
+
+                    chosen_index = next_index
+
+                elif action == "2":
+                    # Show the numbered positions and their completion status
+                    show_positions(site_data)
+
+                    number_text = input(
+                        "Enter a position number (1-20), or B to cancel: "
+                    ).strip().lower()
+
+                    if number_text == "b":
+                        continue
+
+                    if not number_text.isdigit():
+                        print("Enter a whole number from 1-20.")
+
+                    position_number = int(number_text)
+
+                    if position_number < 1 or position_number > len(POSITIONS):
+                        print("That position number is out of range.")
+                        continue
+
+                    # The display starts at 1, but Python list indexes start at 0
+                    chosen_index = position_number - 1
+
+                elif action == "3":
                     break
 
-            if next_index is None:
-                print("All 20 positions are complete.")
-            else:
-                location, tx_name, polarization, height = POSITIONS[next_index]
-                print("Measuring:", location, tx_name)
+                else:
+                    print("Please choose 1, 2, or 3.")
+                    continue
 
-                # This array is saved at the same index as its position
-                site_data[next_index] = simulate_vsite_max_hold(active_frequencies)
-                print("Saved", len(site_data[next_index]), "frequency values.")
-                show_positions(site_data)
+                location, tx_name, polarization, height = POSITIONS[chosen_index]
+
+                if site_data[chosen_index] is not None:
+                    answer = input(
+                        "This position is complete. Overwrite it? (y/n): "
+                    ).strip().lower()
+
+                    if answer != "y":
+                        print("The existing measurement was kept.")
+                        continue
+
+                print("Simulating Vsite for:", location, "-", tx_name)
+
+                # Save the new array in the exact slot for this position
+                site_data[chosen_index] = simulate_vsite_max_hold(
+                    active_frequencies
+                )
+
+                print(
+                    "Saved",
+                    len(site_data[chosen_index]),
+                    "frequency values."
+                )
 
     elif choice == "4b":
         print("Goodbye.")
