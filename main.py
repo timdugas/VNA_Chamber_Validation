@@ -91,6 +91,21 @@ def setttings_are_valid(settings):
 
     return True
 
+def build_frequency_list(settings):
+    # Make an empty list
+    # Add one frequency for each sweep point
+    frequencies = []
+    start = settings["start_frequency_mhz"]
+    step = settings["step_frequency_mhz"]
+    points = settings["sweep_points"]
+
+    # range(points) starts at 0, which gives us the start frequency first
+    for point_index in range(points):
+        frequency = start + point_index * step
+        frequencies.append(frequency)
+
+    return frequencies
+
 def show_menu():
     print()
     print("CHAMBER VALIDAION AUTOMATION")
@@ -112,6 +127,8 @@ def show_menu():
 
 # Remember the loaded settings while the menu keeps running.
 active_settings = None
+# Keep the frequency list for the settings currently loaded
+active_frequencies = []
 
 while True:
     show_menu()
@@ -121,6 +138,10 @@ while True:
         loaded = load_settings("config_30_200.txt")
         if loaded is not None and setttings_are_valid(loaded):  #only replace active settings if the file loads successfully
             active_settings = loaded
+            active_frequencies = build_frequency_list(active_settings)
+            print("First five frequencies:", active_frequencies[:5])
+            print("Last frequency:", active_frequencies[-1])
+            print("Number of frequencies:", len(active_frequencies))
             print("Loaded 30-200 MHz settings")
             print("Start:", active_settings["start_frequency_mhz"], "MHz")
             print("Stop:", active_settings["stop_frequency_mhz"], "MHz")
@@ -130,6 +151,10 @@ while True:
         loaded = load_settings("config_200_1000.txt")
         if loaded is not None and setttings_are_valid(loaded):  #only replace active settings if the file loads successfully
             active_settings = loaded
+            active_frequencies = build_frequency_list(active_settings)
+            print("First five frequencies:", active_frequencies[:5])
+            print("Last frequency:", active_frequencies[-1])
+            print("Number of frequencies:", len(active_frequencies))
             print("Loaded 30-200 MHz settings")
             print("Start:", active_settings["start_frequency_mhz"], "MHz")
             print("Stop:", active_settings["stop_frequency_mhz"], "MHz")
