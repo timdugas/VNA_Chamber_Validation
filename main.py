@@ -2,6 +2,7 @@ from pathlib import Path
 import random
 import json
 from Ideal_NSA import an_ideal
+from openpyxl import load_workbook
 
 # Measure these locations in this order
 LOCATIONS = ["Right", "Left", "Center", "Front", "Back"]
@@ -152,15 +153,15 @@ def simulate_vsite_max_hold(frequencies):
             value = value + random.uniform(-2, 2)
             one_sweep.append(round(value, 3))
 
-    if peak_values is None:
-        # [:] is the slice operator, used by itself means select start to finish
-        # using to create a copy and avoid changing the original / just creating a new reference to old list
-        peak_values = one_sweep[:]
-    else:
-        # Compare this sweep with the best values saved so far
-        for point_index in range(len(frequencies)):
-            if one_sweep[point_index] > peak_values[point_index]:
-                peak_values[point_index] = one_sweep[point_index]
+        if peak_values is None:
+            # [:] is the slice operator, used by itself means select start to finish
+            # using to create a copy and avoid changing the original / just creating a new reference to old list
+            peak_values = one_sweep[:]
+        else:
+            # Compare this sweep with the best values saved so far
+            for point_index in range(len(frequencies)):
+                if one_sweep[point_index] > peak_values[point_index]:
+                    peak_values[point_index] = one_sweep[point_index]
 
     return peak_values
 
@@ -215,6 +216,7 @@ def load_saved_session(settings):
 
         if len(saved_data["site_data"]) != len(POSITIONS):
             print("Saved session has the wrong number of positions.")
+            return None
 
         if len(saved_data["skipped_positions"]) != len(POSITIONS):
             print("Saved session has the wrong number of skip flags.")
@@ -258,6 +260,85 @@ def calculate_ideal_values(settings, frequencies, tx_height, polarization):
         ideal_values.append(ideal_value)
 
     return ideal_values
+
+def sheet_name_for_positions(index):
+    location, tx_name, polarization, height = POSITIONS[index]
+
+    # Our position is called 'back' but excel sheet says 'Rear'
+    if location == "Back":
+        location = "Rear"
+
+    tx_labels = {
+        "H_1.0m": "1m H",
+        "V_1.0m": "1m V",
+        "V_1.5m": "1.5m V",
+        "H_2.0m": "2m H",
+    }
+
+    return location + " " + tx_labels[tx_name]
+
+def template_path_for_settings(settings):
+    start = settings["start_frequency_mhz"]
+    stop = settings["stop_frequency_mhz"]
+
+    if start == 30 and stop == 200:
+        return PROJECT_FOLDER / "NSA_Template.xlsx"
+
+    if start == 200 and stop == 1000:
+        return  PROJECT_FOLDER / "NSA_Template_200_1000.xlsx"
+
+    return None
+
+def check_excel_template(settings, frequencies):
+    template_path = template_path_for_settings(settings)
+
+    if template_path is None:
+        print("There is no Excel template for this frequency range.")
+        return False
+
+    if not template_path.exists():
+        print("Excel template not found:", template_path.name)
+        return False
+
+    workbook = load_workbook(
+        template_path,
+        read_only=True,
+        data_only=False
+    )
+
+    try:
+        for index in range(len(POSITIONS)):
+            sheet_name = sheet_name_for_positions(index)
+
+            if sheet_name not in workbook.sheetnames:
+                print("Missing Excel sheet:", sheet_name)
+                return False
+
+            sheet = workbook[sheet_name]
+
+            # Row 1 has the headings, so the first frequency belongs in row 2
+            for point_index in range(len(frequencies)):
+                row = point_index + 2
+
+                if sheet.cell(row, 1).value != frequencies[point_index]:
+                    print("Frequency mismatch in", sheet_name, "row", row)
+                    return False
+
+                # Columns F and G hold the antenna factors
+                if sheet.cell(row, 6).value is None:
+                    print("Missing Tx antenna factor in", sheet_name, "row", row)
+                    return False
+
+                if sheet.cell(row, 7).value is None:
+                    print("Missing Rx antenna factor in", sheet_name, "row", row)
+                    return False
+
+        print("Excel template is ready:", template_path.name)
+        return True
+
+    finally:
+        workbook.close()
+
 
 def show_positions(site_data, skipped_positions):
     print()
@@ -319,7 +400,7 @@ while True:
             active_frequencies = build_frequency_list(active_settings)
 
             # Changing settings means we need a new calibration and baseline
-            calibrate = False
+            calibrated = False
             vdirect = None
             # A new setup or calibration invalidates earlier site measurements
             site_data = [None] * len(POSITIONS)
@@ -340,6 +421,7 @@ while True:
                 else:
                     print("Starting a fresh session.")
 
+
             print("First five frequencies:", active_frequencies[:5])
             print("Last frequency:", active_frequencies[-1])
             print("Number of frequencies:", len(active_frequencies))
@@ -348,24 +430,51 @@ while True:
             print("Stop:", active_settings["stop_frequency_mhz"], "MHz")
             print("Points:", active_settings["sweep_points"])
 
+            check_excel_template(active_settings, active_frequencies)
+
     elif choice == "1b":
         loaded = load_settings("config_200_1000.txt")
+
         if loaded is not None and setttings_are_valid(loaded):  #only replace active settings if the file loads successfully
             active_settings = loaded
             active_frequencies = build_frequency_list(active_settings)
+
             # Changing settings means we need a new calibration and baseline
-            calibrate = False
+            calibrated = False
             vdirect = None
             # A new setup or calibration invalidates earlier site measurements
             site_data = [None] * len(POSITIONS)
             skipped_positions = [False] * len(POSITIONS)
+
+            saved_data = load_saved_session(active_settings)
+
+            if saved_data is not None:
+                answer = input(
+                    "Resume the saved simulated session? (y/n): "
+                ).strip().lower()
+
+                if answer == "y":
+                    calibrated = saved_data["calibrated"]
+                    vdirect = saved_data["vdirect"]
+                    site_data = saved_data["site_data"]
+                    skipped_positions = saved_data["skipped_positions"]
+                    print("Saved session restored")
+                else:
+                    print("Starting a fresh session.")
+
+            print("200-1000 MHz settings are loaded.")
             print("First five frequencies:", active_frequencies[:5])
             print("Last frequency:", active_frequencies[-1])
             print("Number of frequencies:", len(active_frequencies))
-            print("Loaded 30-200 MHz settings")
+            print("Loaded 200-1000 MHz settings")
             print("Start:", active_settings["start_frequency_mhz"], "MHz")
             print("Stop:", active_settings["stop_frequency_mhz"], "MHz")
             print("Points:", active_settings["sweep_points"])
+
+            check_excel_template(active_settings, active_frequencies)
+
+        else:
+            print("Could not load the 200-1000 MHz settings.")
 
     elif choice == "2a":
         if active_settings is None:
@@ -463,6 +572,7 @@ while True:
 
                     if not number_text.isdigit():
                         print("Enter a whole number from 1-20.")
+                        continue
 
                     position_number = int(number_text)
 
