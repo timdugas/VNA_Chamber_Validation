@@ -1,5 +1,6 @@
 from pathlib import Path
 import random
+import json
 
 # Measure these locations in this order
 LOCATIONS = ["Right", "Left", "Center", "Front", "Back"]
@@ -162,6 +163,33 @@ def simulate_vsite_max_hold(frequencies):
 
     return peak_values
 
+def save_session(settings, calibrated, vdirect, site_data, skipped_positions):
+    # Use a different file for each frequency range
+    file_name = (
+        "session_"
+        + str(settings["start_frequency_mhz"])
+        + "_"
+        + str(settings["stop_frequency_mhz"])
+        + "_simulation.json"
+    )
+    file_path = PROJECT_FOLDER / file_name
+
+    # JSON can store our settings, lists, True/False values, and None values
+    saved_data = {
+        "settings": settings,
+        "calibrated": calibrated,
+        "vdirect": vdirect,
+        "site_data": site_data,
+        "skipped_positions": skipped_positions,
+    }
+
+    try:
+        with file_path.open("w", encoding="utf-8") as file:
+            json.dump(saved_data, file, indent = 2)
+        print("Session saved:", file_name)
+    except OSError as error:
+        print("Could not save the session:", error)
+
 def show_positions(site_data, skipped_positions):
     print()
     print("Number | Location | Tx | Status")
@@ -263,6 +291,9 @@ while True:
             # A new setup or calibration invalidates earlier site measurements
             site_data = [None] * len(POSITIONS)
             skipped_positions = [False] * len(POSITIONS)
+            save_session(
+                active_settings, calibrated, vdirect, site_data, skipped_positions
+            )
             print("Simulation: Thru calibration complete.")
 
     elif choice == "2b":
@@ -275,7 +306,9 @@ while True:
             vdirect = simulate_vdirect(active_frequencies)
             site_data = [None] * len(POSITIONS)
             skipped_positions = [False] * len(POSITIONS)
-
+            save_session(
+                active_settings, calibrated, vdirect, site_data, skipped_positions
+            )
             print("Simulated Vdirect:", len(vdirect), "points")
             print("First five values:", vdirect[:5])
 
@@ -362,6 +395,9 @@ while True:
                         print("There is no pending recommendation to skip.")
                     else:
                         skipped_positions[next_index] = True
+                        save_session(
+                            active_settings, calibrated, vdirect, site_data, skipped_positions
+                        )
                         location, tx_name, polarization, height = POSITIONS[next_index]
                         print("Skipped:", location, "-", tx_name)
 
@@ -390,6 +426,9 @@ while True:
                     active_frequencies
                 )
                 skipped_positions[chosen_index] = False
+                save_session(
+                    active_settings, calibrated, vdirect, site_data, skipped_positions
+                )
 
                 print(
                     "Saved",
