@@ -190,6 +190,58 @@ def save_session(settings, calibrated, vdirect, site_data, skipped_positions):
     except OSError as error:
         print("Could not save the session:", error)
 
+def load_saved_session(settings):
+    file_name = (
+        "session_"
+        + str(settings["start_frequency_mhz"])
+        + "_"
+        + str(settings["stop_frequency_mhz"])
+        + "_simulation.json"
+    )
+    file_path = PROJECT_FOLDER / file_name
+
+    if not file_path.exists():
+        return None
+
+    try:
+        with file_path.open("r", encoding="utf-8") as file:
+            saved_data = json.load(file)
+
+        # A saved measurement only fits the settings used to collect it
+        if saved_data["settings"] != settings:
+            print("Saved session settings do not match config.")
+            return None
+
+        if len(saved_data["site_data"]) != len(POSITIONS):
+            print("Saved session has the wrong number of positions.")
+
+        if len(saved_data["skipped_positions"]) != len(POSITIONS):
+            print("Saved session has the wrong number of skip flags.")
+            return None
+
+        points = settings["sweep_points"]
+
+        if saved_data["vdirect"] is not None:
+            if len(saved_data["vdirect"]) != points:
+                print("Saved Vdirect has the wrong number of points")
+                return None
+
+        for values in saved_data["site_data"]:
+            if values is not None and len(values) != points:
+                print("A saved Vsite trace has the wrong number of points.")
+                return None
+
+        # Check that the calibration value is actually True or False
+        if not isinstance(saved_data["calibrated"], bool):
+            print("Saved calibration status is invalid.")
+            return None
+
+    except (OSError, json.JSONDecodeError, KeyError, TypeError) as error:
+        print("Could not load the saved session:", error)
+        return None
+
+    return saved_data
+
 def show_positions(site_data, skipped_positions):
     print()
     print("Number | Location | Tx | Status")
@@ -254,6 +306,22 @@ while True:
             # A new setup or calibration invalidates earlier site measurements
             site_data = [None] * len(POSITIONS)
             skipped_positions = [False] * len(POSITIONS)
+
+            saved_data = load_saved_session(active_settings)
+
+            if saved_data is not None:
+                answer = input("Resume the saved simulation session (y/n): ")
+                answer = answer.strip().lower()
+
+                if answer == "y":
+                    calibrated = saved_data["calibrated"]
+                    vdirect = saved_data["vdirect"]
+                    site_data = saved_data["site_data"]
+                    skipped_positions = saved_data["skipped_positions"]
+                    print("Saved session restored")
+                else:
+                    print("Starting a fresh session.")
+
             print("First five frequencies:", active_frequencies[:5])
             print("Last frequency:", active_frequencies[-1])
             print("Number of frequencies:", len(active_frequencies))
