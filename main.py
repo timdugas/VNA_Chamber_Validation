@@ -1,35 +1,47 @@
 from pathlib import Path
 
-
+# Find the folder where main.py is saved
+# This lets the program find the text files on Mac/Windows
 PROJECT_FOLDER = Path(__file__).resolve().parent
 
 
 def load_settings(file_name):
+    # start with an empty dictionary for the settings from the file
     path = PROJECT_FOLDER / file_name
     settings = {}
 
     try:
+        # 'with' closes the file when we finish reading it
         with open(path, "r", encoding="utf-8") as file:
             for line in file:
+                # remove spaces and newline at the end
                 line = line.strip()
 
+                # ignore empty lines/lines that start with '#'
                 if not line or line.startswith("#"):
                     continue
 
+                # split "setting = value" at equals sign
                 name, value = line.split("=", 1)
                 name = name.strip()
                 value = value.strip()
 
+                # these two settings need whole numbers
+                # the rest of the settings can use decimals
                 if name in ("sweep_points", "number_of_divisions"):
                     settings[name] = int(value)
                 else:
                     settings[name] = float(value)
 
+    # a missing file/invalid line gives error message, instead of crashing/closing program
     except (OSError, ValueError) as error:
         print("Could not load", file_name, ":", error)
         return None
 
     return settings
+
+def setttings_are_valid(settings):
+    # Every settings file must have all 13 names
 
 
 def show_menu():
@@ -51,6 +63,8 @@ def show_menu():
     print("   4a. Export Current Session to Excel")
     print("   4b. Quit Program")
 
+# Remember the loaded settings while the menu keeps running.
+active_settings = None
 
 while True:
     show_menu()
@@ -58,16 +72,16 @@ while True:
 
     if choice == "1a":
         loaded = load_settings("config_30_200.txt")
-        if loaded is not None:
+        if loaded is not None:  #only replace active settings if the file loads successfully
             active_settings = loaded
             print("Loaded 30-200 MHz settings")
             print("Start:", active_settings["start_frequency_mhz"], "MHz")
             print("Stop:", active_settings["stop_frequency_mhz"], "MHz")
             print("Points:", active_settings["sweep_points"])
 
-    elif choice = "1b":
+    elif choice == "1b":
         loaded = load_settings("config_200_1000.txt")
-        if loaded is not None:
+        if loaded is not None:  #only replace active settings if the file loads successfully
             active_settings = loaded
             print("Loaded 30-200 MHz settings")
             print("Start:", active_settings["start_frequency_mhz"], "MHz")
