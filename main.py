@@ -1,4 +1,5 @@
 from pathlib import Path
+import random
 
 # Find the folder where main.py is saved
 # This lets the program find the text files on Mac/Windows
@@ -106,6 +107,18 @@ def build_frequency_list(settings):
 
     return frequencies
 
+def simulate_vdirect(frequencies):
+    # Make one direct measurement value for each frequency
+    values = []
+
+    for frequency in frequencies:
+        # Adding a little random variation for realness
+        value = -.0.4 - 0.0005 * frequency
+        value = value + random.uniform(-0.1, 0.1)
+        values.append(round(value, 3))
+
+    return values
+
 def show_menu():
     print()
     print("CHAMBER VALIDAION AUTOMATION")
@@ -127,8 +140,13 @@ def show_menu():
 
 # Remember the loaded settings while the menu keeps running.
 active_settings = None
+
 # Keep the frequency list for the settings currently loaded
 active_frequencies = []
+
+# These values remember what has happened in the current session
+calibrated = False
+vdirect = None
 
 while True:
     show_menu()
@@ -139,6 +157,9 @@ while True:
         if loaded is not None and setttings_are_valid(loaded):  #only replace active settings if the file loads successfully
             active_settings = loaded
             active_frequencies = build_frequency_list(active_settings)
+            # Changing settings means we need a new calibration and baseline
+            calibrate = False
+            vdirect = None
             print("First five frequencies:", active_frequencies[:5])
             print("Last frequency:", active_frequencies[-1])
             print("Number of frequencies:", len(active_frequencies))
@@ -152,6 +173,9 @@ while True:
         if loaded is not None and setttings_are_valid(loaded):  #only replace active settings if the file loads successfully
             active_settings = loaded
             active_frequencies = build_frequency_list(active_settings)
+            # Changing settings means we need a new calibration and baseline
+            calibrate = False
+            vdirect = None
             print("First five frequencies:", active_frequencies[:5])
             print("Last frequency:", active_frequencies[-1])
             print("Number of frequencies:", len(active_frequencies))
@@ -159,6 +183,25 @@ while True:
             print("Start:", active_settings["start_frequency_mhz"], "MHz")
             print("Stop:", active_settings["stop_frequency_mhz"], "MHz")
             print("Points:", active_settings["sweep_points"])
+
+    elif choice == "2a":
+        if active_settings is None:
+            print("Load a config first.")
+        else:
+            # A new calibration makes the old direct measurement unusable
+            calibrated = True
+            vdirect = None
+            print("Simulation: Thru calibration complete.")
+
+    elif choice == "2b":
+        if active_settings is None:
+            print("Load a config first.")
+        elif not calibrated:
+            print("Run THRU calibration first.")
+        else:
+            vdirect = simulate_vdirect(active_frequencies)
+            print("Simulated Vdirect:", len(vdirect), "points")
+            print("First five values:", vdirect[:5])
 
     elif choice == "4b":
         print("Goodbye.")
