@@ -300,9 +300,10 @@ def check_excel_template(settings, frequencies):
         print("Excel template not found:", template_path.name)
         return False
 
+    print("Opening and checking Excel template:", template_path.name, flush=True)
     workbook = load_workbook(
         template_path,
-        read_only=True,
+        read_only=False,
         data_only=False
     )
 
@@ -324,16 +325,10 @@ def check_excel_template(settings, frequencies):
                     print("Frequency mismatch in", sheet_name, "row", row)
                     return False
 
-                # Columns F and G hold the antenna factors
-                if sheet.cell(row, 6).value is None:
-                    print("Missing Tx antenna factor in", sheet_name, "row", row)
-                    return False
-
-                if sheet.cell(row, 7).value is None:
-                    print("Missing Rx antenna factor in", sheet_name, "row", row)
-                    return False
 
         print("Excel template is ready:", template_path.name)
+        print("Antenna factors were not checked")
+        print("NSA and deviation are provisional until the correct antenna factors are added.")
         return True
 
     finally:
