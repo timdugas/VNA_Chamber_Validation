@@ -1,0 +1,14 @@
+# STAND_IN_VALUES
+start_frequency_mhz = 30
+stop_frequency_mhz = 200
+step_frequency_mhz = 1
+if_bandwidth_hz = 1000
+sweep_points = 171
+number_of_divisions = 10
+scale_factor_db = 10
+reference_value_db = 0
+volume_diameter_m = 2
+volume_height_m = 2
+range_length_m = 3
+range_angle_deg = 0
+vna_power_dbm = 0
