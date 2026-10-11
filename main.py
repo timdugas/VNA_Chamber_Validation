@@ -1,7 +1,7 @@
 from pathlib import Path
 import random
 import json
-from ideal_NSA import an_ideal
+from Ideal_NSA import an_ideal
 
 # Measure these locations in this order
 LOCATIONS = ["Right", "Left", "Center", "Front", "Back"]
@@ -317,6 +317,20 @@ while True:
         if loaded is not None and setttings_are_valid(loaded):  #only replace active settings if the file loads successfully
             active_settings = loaded
             active_frequencies = build_frequency_list(active_settings)
+
+            #temptemptemp
+            test_location, test_tx_name, test_pol, test_height = POSITIONS[0]
+
+            test_ideal = calculate_ideal_values(
+                active_settings,
+                active_frequencies,
+                test_height,
+                test_pol
+            )
+
+            print("First five ideal NSA values:", test_ideal[:5])
+            #endtemptemptemp
+
             # Changing settings means we need a new calibration and baseline
             calibrate = False
             vdirect = None
