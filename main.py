@@ -137,6 +137,31 @@ def simulate_vdirect(frequencies):
 
     return values
 
+def simulate_vsite_max_hold(frequencies):
+    # Save the highest reading at each frequency across five mock sweeps
+    peak_values = None
+
+    for sweep_number in range(5):
+        one_sweep = []
+
+        for frequency in frequencies:
+            # greater fake randomness introduced than in direct measurement for realness
+            value = -25 - 0.008 * (frequency - 30)
+            value = value + random.uniform(-2, 2)
+            one_sweep.append(round(value, 3))
+
+    if peak_values is None:
+        # [:] is the slice operator, used by itself means select start to finish
+        # using to create a copy and avoid changing the original / just creating a new reference to old list
+        peak_values = one_sweep[:]
+    else:
+        # Compare this sweep with the best values saved so far
+        for point_index in range(len(frequencies)):
+            if one_sweep[point_index] > peak_values[point_index]:
+                peak_values[point_index] = one_sweep[point_index]
+
+    return peak_values
+
 def show_positions(site_data):
     print()
     print("POSITIONAL MEASUREMENT MATRIX")
@@ -253,7 +278,23 @@ while True:
         if vdirect is None:
             print("Measure Vdirect before starting Vsite measurements.")
         else:
-            show_positions(site_data)
+            # Find the first position that has no Vsite array yet
+            next_index = None
+            for index in range(len(POSITIONS)):
+                if site_data[index] is None:
+                    next_index = index
+                    break
+
+            if next_index is None:
+                print("All 20 positions are complete.")
+            else:
+                location, tx_name, polarization, height = POSITIONS[next_index]
+                print("Measuring:", location, tx_name)
+
+                # This array is saved at the same index as its position
+                site_date[next_index] = simulate_vsite_max_hold(active_frequencies)
+                print("Saved", len(site_data[next_index]), "frequency values.")
+                show_positions(site_data)
 
     elif choice == "4b":
         print("Goodbye.")
