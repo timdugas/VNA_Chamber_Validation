@@ -119,7 +119,7 @@ while True:
 
     if choice == "1a":
         loaded = load_settings("config_30_200.txt")
-        if loaded is not None:  #only replace active settings if the file loads successfully
+        if loaded is not None and setttings_are_valid(loaded):  #only replace active settings if the file loads successfully
             active_settings = loaded
             print("Loaded 30-200 MHz settings")
             print("Start:", active_settings["start_frequency_mhz"], "MHz")
@@ -128,7 +128,7 @@ while True:
 
     elif choice == "1b":
         loaded = load_settings("config_200_1000.txt")
-        if loaded is not None:  #only replace active settings if the file loads successfully
+        if loaded is not None and setttings_are_valid(loaded):  #only replace active settings if the file loads successfully
             active_settings = loaded
             print("Loaded 30-200 MHz settings")
             print("Start:", active_settings["start_frequency_mhz"], "MHz")
