@@ -1,6 +1,24 @@
 from pathlib import Path
 import random
 
+# Measure these locations in this order
+LOCATIONS = ["Right", "Left", "Center", "Front", "Back"]
+
+# Each entry gives the display name, polarization, and Tx height
+TX_SETTINGS = [
+    ("H_1.0m", "H", 1.0),
+    ("V_1.0m", "V", 1,0),
+    ("V_1.5m", "V", 1.5),
+    ("H_2.0m", "H", 2.0),
+]
+
+# Combine each location with each Tx setup: 5 x 4 = 20 positions
+POSITIONS = []
+for location in LOCATIONS:
+    for tx_name, polarization, height, in TX_SETTINGS:
+        # the inner parens are creating a single tuple object
+        POSITIONS.append((location, tx_name, polarization, height))
+
 # Find the folder where main.py is saved
 # This lets the program find the text files on Mac/Windows
 PROJECT_FOLDER = Path(__file__).resolve().parent
@@ -119,6 +137,22 @@ def simulate_vdirect(frequencies):
 
     return values
 
+def show_positions(site_data):
+    print()
+    print("POSITIONAL MEASUREMENT MATRIX")
+    print("-" * 40)
+
+    for index in range(len(POSITIONS)):
+        location, tx_name, polarization, height = POSITIONS[index]
+
+        # The same index in site_data tells us if this position was measured
+        if site_data[index] is None:
+            status = "Pending"
+        else:
+            status = "Complete"
+
+        print(index + 1, location, tx_name, status)
+
 def show_menu():
     print()
     print("CHAMBER VALIDAION AUTOMATION")
@@ -148,6 +182,9 @@ active_frequencies = []
 calibrated = False
 vdirect = None
 
+# Each position starts as None, meaning that no Vsite array has been saved
+site_data = [None] * len(POSITIONS)
+
 while True:
     show_menu()
     choice = input("Choice: ").strip().lower()
@@ -160,6 +197,8 @@ while True:
             # Changing settings means we need a new calibration and baseline
             calibrate = False
             vdirect = None
+            # A new setup or calibration invalidates earlier site measurements
+            site_data = [None] * len(POSITIONS)
             print("First five frequencies:", active_frequencies[:5])
             print("Last frequency:", active_frequencies[-1])
             print("Number of frequencies:", len(active_frequencies))
@@ -176,6 +215,8 @@ while True:
             # Changing settings means we need a new calibration and baseline
             calibrate = False
             vdirect = None
+            # A new setup or calibration invalidates earlier site measurements
+            site_data = [None] * len(POSITIONS)
             print("First five frequencies:", active_frequencies[:5])
             print("Last frequency:", active_frequencies[-1])
             print("Number of frequencies:", len(active_frequencies))
@@ -191,6 +232,8 @@ while True:
             # A new calibration makes the old direct measurement unusable
             calibrated = True
             vdirect = None
+            # A new setup or calibration invalidates earlier site measurements
+            site_data = [None] * len(POSITIONS)
             print("Simulation: Thru calibration complete.")
 
     elif choice == "2b":
@@ -200,8 +243,16 @@ while True:
             print("Run THRU calibration first.")
         else:
             vdirect = simulate_vdirect(active_frequencies)
+            # A new setup or calibration invalidates earlier site measurements
+            site_data = [None] * len(POSITIONS)
             print("Simulated Vdirect:", len(vdirect), "points")
             print("First five values:", vdirect[:5])
+
+    elif choice == "3a":
+        if vdirect is None:
+            print("Measure Vdirect before starting Vsite measurements.")
+        else:
+            show_positions(site_data)
 
     elif choice == "4b":
         print("Goodbye.")
