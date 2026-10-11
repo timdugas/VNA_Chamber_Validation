@@ -113,7 +113,7 @@ def simulate_vdirect(frequencies):
 
     for frequency in frequencies:
         # Adding a little random variation for realness
-        value = -.0.4 - 0.0005 * frequency
+        value = -0.4 - 0.0005 * frequency
         value = value + random.uniform(-0.1, 0.1)
         values.append(round(value, 3))
 
