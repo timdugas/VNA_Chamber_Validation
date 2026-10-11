@@ -243,6 +243,22 @@ def load_saved_session(settings):
 
     return saved_data
 
+def calculate_ideal_values(settings, frequencies, tx_height, polarization):
+    # Gerard's function gives us one ideal NSA value at a time
+    # Keep the results in the same order as our frequency list
+    ideal_values = []
+
+    for frequency in frequencies:
+        ideal_value = an_ideal(
+            settings["range_length_m"],
+            tx_height,
+            frequency,
+            polarization
+        )
+        ideal_values.append(ideal_value)
+
+    return ideal_values
+
 def show_positions(site_data, skipped_positions):
     print()
     print("Number | Location | Tx | Status")
