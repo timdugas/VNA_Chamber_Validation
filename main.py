@@ -292,7 +292,7 @@ while True:
                 print("Measuring:", location, tx_name)
 
                 # This array is saved at the same index as its position
-                site_date[next_index] = simulate_vsite_max_hold(active_frequencies)
+                site_data[next_index] = simulate_vsite_max_hold(active_frequencies)
                 print("Saved", len(site_data[next_index]), "frequency values.")
                 show_positions(site_data)
 
