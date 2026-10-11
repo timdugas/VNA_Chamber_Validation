@@ -162,21 +162,21 @@ def simulate_vsite_max_hold(frequencies):
 
     return peak_values
 
-def show_positions(site_data):
+def show_positions(site_data, skipped_positions):
     print()
-    print("POSITIONAL MEASUREMENT MATRIX")
-    print("-" * 40)
+    print("Number | Location | Tx | Status")
 
     for index in range(len(POSITIONS)):
         location, tx_name, polarization, height = POSITIONS[index]
 
-        # The same index in site_data tells us if this position was measured
-        if site_data[index] is None:
-            status = "Pending"
-        else:
+        if site_data[index] is not None:
             status = "Complete"
+        elif skipped_positions[index]:
+            status = "Skipped"
+        else:
+            status = "Pending"
 
-        print(index + 1, location, tx_name, status)
+        print(index + 1, "|", location, "|", tx_name, "|", status)
 
 def show_menu():
     print()
@@ -209,6 +209,7 @@ vdirect = None
 
 # Each position starts as None, meaning that no Vsite array has been saved
 site_data = [None] * len(POSITIONS)
+skipped_positions = [False] * len(POSITIONS)
 
 while True:
     show_menu()
@@ -224,6 +225,7 @@ while True:
             vdirect = None
             # A new setup or calibration invalidates earlier site measurements
             site_data = [None] * len(POSITIONS)
+            skipped_positions = [False] * len(POSITIONS)
             print("First five frequencies:", active_frequencies[:5])
             print("Last frequency:", active_frequencies[-1])
             print("Number of frequencies:", len(active_frequencies))
@@ -242,6 +244,7 @@ while True:
             vdirect = None
             # A new setup or calibration invalidates earlier site measurements
             site_data = [None] * len(POSITIONS)
+            skipped_positions = [False] * len(POSITIONS)
             print("First five frequencies:", active_frequencies[:5])
             print("Last frequency:", active_frequencies[-1])
             print("Number of frequencies:", len(active_frequencies))
@@ -259,6 +262,7 @@ while True:
             vdirect = None
             # A new setup or calibration invalidates earlier site measurements
             site_data = [None] * len(POSITIONS)
+            skipped_positions = [False] * len(POSITIONS)
             print("Simulation: Thru calibration complete.")
 
     elif choice == "2b":
@@ -270,6 +274,7 @@ while True:
             # A new setup or calibration invalidates earlier site measurements
             vdirect = simulate_vdirect(active_frequencies)
             site_data = [None] * len(POSITIONS)
+            skipped_positions = [False] * len(POSITIONS)
 
             print("Simulated Vdirect:", len(vdirect), "points")
             print("First five values:", vdirect[:5])
@@ -286,8 +291,9 @@ while True:
                 # Each entry in site_data matches the position at the same index
                 # None means that position has not been measured yet
                 for index in range(len(POSITIONS)):
-                    if site_data[index] is None and next_index is None:
-                        next_index = index
+                    if site_data[index] is None and not skipped_positions[index]:
+                        if next_index is None:
+                            next_index = index
 
                     if site_data[index] is not None:
                         completed_count += 1
@@ -305,7 +311,7 @@ while True:
                       "Complete")
 
                 if next_index is None:
-                    print("All positions have been measured.")
+                    print("No pending recommendation. Use manual selection for skipped positions or redos.")
                     print("1. No unfinished position")
                 else:
                     location, tx_name, polarization, height = POSITIONS[next_index]
@@ -314,6 +320,7 @@ while True:
 
                 print("2. Manually choose a position to measure or overwrite")
                 print("3. Back to the Main Menu")
+                print("4. Skip recommendation for now")
 
                 action = input("Choose an action: ").strip().lower()
 
@@ -326,7 +333,7 @@ while True:
 
                 elif action == "2":
                     # Show the numbered positions and their completion status
-                    show_positions(site_data)
+                    show_positions(site_data, skipped_positions)
 
                     number_text = input(
                         "Enter a position number (1-20), or B to cancel: "
@@ -350,8 +357,19 @@ while True:
                 elif action == "3":
                     break
 
+                elif action =="4":
+                    if next_index is None:
+                        print("There is no pending recommendation to skip.")
+                    else:
+                        skipped_positions[next_index] = True
+                        location, tx_name, polarization, height = POSITIONS[next_index]
+                        print("Skipped:", location, "-", tx_name)
+
+                    # Return to the top of the matrix menu without measuring anything
+                    continue
+
                 else:
-                    print("Please choose 1, 2, or 3.")
+                    print("Please choose 1, 2, 3, or 4")
                     continue
 
                 location, tx_name, polarization, height = POSITIONS[chosen_index]
@@ -371,6 +389,7 @@ while True:
                 site_data[chosen_index] = simulate_vsite_max_hold(
                     active_frequencies
                 )
+                skipped_positions[chosen_index] = False
 
                 print(
                     "Saved",
