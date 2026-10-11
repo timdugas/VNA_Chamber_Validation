@@ -7,7 +7,7 @@ LOCATIONS = ["Right", "Left", "Center", "Front", "Back"]
 # Each entry gives the display name, polarization, and Tx height
 TX_SETTINGS = [
     ("H_1.0m", "H", 1.0),
-    ("V_1.0m", "V", 1,0),
+    ("V_1.0m", "V", 1.0),
     ("V_1.5m", "V", 1.5),
     ("H_2.0m", "H", 2.0),
 ]
@@ -15,7 +15,7 @@ TX_SETTINGS = [
 # Combine each location with each Tx setup: 5 x 4 = 20 positions
 POSITIONS = []
 for location in LOCATIONS:
-    for tx_name, polarization, height, in TX_SETTINGS:
+    for tx_name, polarization, height in TX_SETTINGS:
         # the inner parens are creating a single tuple object
         POSITIONS.append((location, tx_name, polarization, height))
 
@@ -242,9 +242,10 @@ while True:
         elif not calibrated:
             print("Run THRU calibration first.")
         else:
-            vdirect = simulate_vdirect(active_frequencies)
             # A new setup or calibration invalidates earlier site measurements
+            vdirect = simulate_vdirect(active_frequencies)
             site_data = [None] * len(POSITIONS)
+
             print("Simulated Vdirect:", len(vdirect), "points")
             print("First five values:", vdirect[:5])
 
