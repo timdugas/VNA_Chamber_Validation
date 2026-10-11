@@ -1,6 +1,7 @@
 from pathlib import Path
 import random
 import json
+from ideal_NSA import an_ideal
 
 # Measure these locations in this order
 LOCATIONS = ["Right", "Left", "Center", "Front", "Back"]
