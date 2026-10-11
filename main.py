@@ -318,19 +318,6 @@ while True:
             active_settings = loaded
             active_frequencies = build_frequency_list(active_settings)
 
-            #temptemptemp
-            test_location, test_tx_name, test_pol, test_height = POSITIONS[0]
-
-            test_ideal = calculate_ideal_values(
-                active_settings,
-                active_frequencies,
-                test_height,
-                test_pol
-            )
-
-            print("First five ideal NSA values:", test_ideal[:5])
-            #endtemptemptemp
-
             # Changing settings means we need a new calibration and baseline
             calibrate = False
             vdirect = None
