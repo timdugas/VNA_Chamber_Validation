@@ -26,9 +26,14 @@ def load_settings(file_name):
                 name = name.strip()
                 value = value.strip()
 
-                # these two settings need whole numbers
-                # the rest of the settings can use decimals
-                if name in ("sweep_points", "number_of_divisions"):
+                # Frequencies, sweep points, and divisions must be whole numbers, the rest can be decimal
+                if name in (
+                        "start_frequency_mhz",
+                        "stop_frequency_mhz",
+                        "step_frequency_mhz",
+                        "sweep_points",
+                        "number_of_divisions"
+                ):
                     settings[name] = int(value)
                 else:
                     settings[name] = float(value)
@@ -42,7 +47,49 @@ def load_settings(file_name):
 
 def setttings_are_valid(settings):
     # Every settings file must have all 13 names
+    required_names = (
+        "start_frequency_mhz",
+        "stop_frequency_mhz",
+        "step_frequency_mhz",
+        "if_bandwidth_hz",
+        "sweep_points",
+        "number_of_divisions",
+        "scale_factor_db",
+        "reference_value_db",
+        "volume_diameter_m",
+        "volume_height_m",
+        "range_length_m",
+        "range_angle_deg",
+        "vna_power_dbm",
+    )
 
+    for name in required_names:
+        if name not in settings:
+            print("Missing setting:", name)
+            return False
+
+    start = settings["start_frequency_mhz"]
+    stop = settings["stop_frequency_mhz"]
+    step = settings["step_frequency_mhz"]
+
+    # the frequency range and step should make sense
+    if start <= 0 or stop <= start or step <=0:
+        print("the start, stop, or step frequency is invalid.")
+        return False
+
+    # % is modulo, it gives the remainder. Zero means the step lands on the stop frequency
+    if (stop - start) % step != 0:
+        print("The step frequency does not land on the stop frequency.")
+        return False
+
+    # Count the intervals, then add the starting frequency
+    # // performs "floor division" - divides and rounds down to nearest whole integer
+    expected_points = (stop - start) // step + 1
+    if settings["sweep_points"] != expected_points:
+        print("Sweep points should be", expected_points)
+        return False
+
+    return True
 
 def show_menu():
     print()
