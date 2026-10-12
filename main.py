@@ -3,6 +3,7 @@ import random
 import json
 from Ideal_NSA import an_ideal
 from openpyxl import load_workbook
+from datetime import datetime
 
 # Measure these locations in this order
 LOCATIONS = ["Right", "Left", "Center", "Front", "Back"]
@@ -334,6 +335,104 @@ def check_excel_template(settings, frequencies):
     finally:
         workbook.close()
 
+def export_to_excel(settings, frequencies, vdirect, site_data)
+    if settings is None:
+        print("Load settings before exporting.")
+        return
+
+    if vdirect is None:
+        print("Measure Vdirect before exporting.")
+        return
+
+    if len(frequencies) != settings["sweep_points"]:
+        print("The frequency count does not match the settings.")
+        return
+
+    if len(vdirect) != len(frequencies):
+        print("The Vdirect count does not match the frequencies.")
+        return
+
+    if len(site_data) != len(POSITIONS):
+        print("The position list should have 20 entries.")
+        return
+
+    # Each position has either no measurement yet or one value per frequency
+    for index in range(len(POSITIONS)):
+        values = site_data[index]
+        if values is not None and len(values) != len(frequencies):
+            print("Wrong Vsite count for", sheet_name_for_positions(index))
+            return
+
+    if not check_excel_template(settings, frequencies):
+        return
+
+    template_path = template_path_for_settings(settings)
+    print("Opening Excel template. Please wait.", flush=True)
+
+    # data_only=False keeps the template's formulas as formulas
+    workbook = load_workbook(template_path, read_only=False, data_only=False)
+
+    try:
+        for index in range(len(POSITIONS)):
+            location, tx_name, polarization, height = POSITIONS[index]
+            sheet_name = sheet_name_for_positions(index)
+            sheet = workbook[sheet_name]
+
+            ideal_values = calculate_ideal_values(
+                settings, frequencies, height, polarization
+            )
+            site_values = site_data[index]
+
+            # Row 1 contains headings, so frequency index 0 goes in row 2
+            for point_index in range(len(frequencies)):
+                row = point_index + 2
+
+                sheet.cell(row, 1).value = frequencies[point_index]  #A
+                sheet.cell(row, 2).value = polarization              #B
+                sheet.cell(row, 3).value = vdirect[point_index]      #C
+
+                # an unfinished position gets a blank Vsite column
+                if site_values is None:
+                    sheet.cell(row, 4).value = None
+                else:
+                    sheet.cell(row, 4).value = site_values[point_index] #I
+
+            print("Filled", index + 1, "of", len(POSITIONS), "sheets", flush=True)
+
+        # Ask Excel to update the existing formulas when it opens the file
+        workbook.calculation.fullCalcOnLoad = True
+        workbook.calculation.forceFullCalc = True
+        workbook.calculation.calcMode = "auto"
+
+        export_folder = PROJECT_FOLDER / "exports"
+        export_folder.mkdir(exist_ok=True)
+
+        start = settings["start_frequency_mhz"]
+        stop = settings["stop_frequency_mhz"]
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+        file_name = f"NSA_{start}_{stop}_{timestamp}.xlsx"
+        output_path = export_folder / file_name
+
+        print("Saving Excel file. Please wait...", flush=True)
+        workbook.save(output_path)
+
+    finally:
+        workbook.close()
+
+    completed = 0
+    for values in site_data:
+        if values is not None:
+            completed += 1
+
+    print("Exported:", output_path)
+    print(completed, "of", len(POSITIONS), "positions measured")
+
+    if completed < len(POSITIONS):
+        print("Unmeasured positions have blank Vsite values.")
+
+    print("Check/input antenna factors before using NSA or deviation results.")
+    return output_path
+
 
 def show_positions(site_data, skipped_positions):
     print()
@@ -626,6 +725,14 @@ while True:
                     len(site_data[chosen_index]),
                     "frequency values."
                 )
+
+    elif choice == "4a":
+        export_to_excel(
+            active_settings,
+            active_frequencies,
+            vdirect,
+            site_data
+        )
 
     elif choice == "4b":
         print("Goodbye.")
