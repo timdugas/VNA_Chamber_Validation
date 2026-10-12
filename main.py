@@ -278,6 +278,8 @@ def load_saved_session(settings):
                         return None
                     old_baselines[index] = saved_data["vdirect"][:]
 
+            saved_data["vdirect_for_position"] = old_baselines
+
         baselines = saved_data["vdirect_for_position"]
         if len(baselines) != len(POSITIONS):
             print("Saved baseline list should have 20 entries.")
