@@ -1262,21 +1262,21 @@ while True:
         )
 
     elif choice == "4b":
-    # Close the VNA first, then the VISA manager
-    if vna is not None:
-        try:
-            vna.close()
-        except Exception as error:
-            print("Could not close the VISA manager:", error)
+        # Close the VNA first, then the VISA manager
+        if vna is not None:
+            try:
+                vna.close()
+            except Exception as error:
+                print("Could not close the VISA manager:", error)
 
-    if visa_manager is not None:
-        try:
-            visa_manager.close()
-        except Exception as error:
-            print("Could not close the VISA manager:", error)
+        if visa_manager is not None:
+            try:
+                visa_manager.close()
+            except Exception as error:
+                print("Could not close the VISA manager:", error)
 
-    print("Goodbye.")
-    break
+        print("Goodbye.")
+        break
 
     else:
         print("We will add that option later.")
