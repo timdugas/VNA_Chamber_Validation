@@ -395,7 +395,10 @@ def export_to_excel(settings, frequencies, vdirect, site_data):
                 if site_values is None:
                     sheet.cell(row, 4).value = None
                 else:
-                    sheet.cell(row, 4).value = site_values[point_index] #I
+                    sheet.cell(row, 4).value = site_values[point_index] #D
+
+                # write an ideal NSA whether Vsite has been measured
+                sheet.cell(row, 9).value = ideal_values[point_index] #I
 
             print("Filled", index + 1, "of", len(POSITIONS), "sheets", flush=True)
 
