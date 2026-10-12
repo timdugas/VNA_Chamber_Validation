@@ -197,7 +197,7 @@ def save_session(settings, calibrated, vdirect, site_data, skipped_positions):
         + str(settings["start_frequency_mhz"])
         + "_"
         + str(settings["stop_frequency_mhz"])
-        + "_simulation.json"
+        + "_" + session_mode + ".json"
     )
     file_path = PROJECT_FOLDER / file_name
 
@@ -207,6 +207,7 @@ def save_session(settings, calibrated, vdirect, site_data, skipped_positions):
         "calibrated": calibrated,
         "vdirect": vdirect,
         "site_data": site_data,
+        "vdirect_for_position": vdirect_for_position,
         "skipped_positions": skipped_positions,
     }
 
@@ -229,7 +230,7 @@ def load_saved_session(settings):
         + str(settings["start_frequency_mhz"])
         + "_"
         + str(settings["stop_frequency_mhz"])
-        + "_simulation.json"
+        + "_" + session_mode + ".json"
     )
     file_path = PROJECT_FOLDER / file_name
 
@@ -264,6 +265,36 @@ def load_saved_session(settings):
             if values is not None and len(values) != points:
                 print("A saved Vsite trace has the wrong number of points.")
                 return None
+
+        # Older session files only have one Vdirect
+        # That Vdirect belongs to every completed position in those files
+        if "vdirect_for_position" not in saved_data:
+            old_baselines = [None] * len(POSITIONS)
+
+            for index in range(len(POSITIONS)):
+                if saved_data["site_data"][index] is not None:
+                    if saved_data["vdirect"] is None:
+                        print("Saved Vsite has no Vdirect baseline.")
+                        return None
+                    old_baselines[index] = saved_data["vdirect"][:]
+
+        baselines = saved_data["vdirect_for_position"]
+        if len(baselines) != len(POSITIONS):
+            print("Saved baseline list should have 20 entries.")
+            return None
+
+        for index in range(len(POSITIONS)):
+            site_values = saved_data["site_data"][index]
+            baseline = baselines[index]
+
+            if site_values is None:
+                if baseline is not None:
+                    print("Saved baseline has no Vsite measurement.")
+                    return None
+            else:
+                if baseline is None or len(baseline) != points:
+                    print("Saved Vsite has no valid Vdirect baseline")
+                    return None
 
         # Check that the calibration value is actually True or False
         if not isinstance(saved_data["calibrated"], bool):
@@ -370,10 +401,6 @@ def export_to_excel(settings, frequencies, vdirect, site_data):
         print("Load settings before exporting.")
         return
 
-    if vdirect is None:
-        print("Measure Vdirect before exporting.")
-        return
-
     if len(frequencies) != settings["sweep_points"]:
         print("The frequency count does not match the settings.")
         return
@@ -385,6 +412,27 @@ def export_to_excel(settings, frequencies, vdirect, site_data):
     if len(site_data) != len(POSITIONS):
         print("The position list should have 20 entries.")
         return
+
+    if len(vdirect_for_position) != len(POSITIONS):
+        print("The baseline list should have 20 entries.")
+        return
+
+    # A completed Vsite measurement needs its own saved Vdirect baseline
+    for index in range(len(POSITIONS)):
+        site_values = site_data[index]
+        baseline = vdirect_for_position[index]
+
+        if site_values is None:
+            if baseline is not None:
+                print("Baseline without Vsite for", sheet_name_for_positions(index))
+        else:
+            if len(site_values) != len(frequencies):
+                print("Wrong Vsite count for", sheet_name_for_positions(index))
+                return
+
+            if baseline is None or len(baseline) != len(frequencies):
+                print("Wrong Vdirect baseline for", sheet_name_for_positions(index))
+                return
 
     # Each position has either no measurement yet or one value per frequency
     for index in range(len(POSITIONS)):
@@ -412,6 +460,12 @@ def export_to_excel(settings, frequencies, vdirect, site_data):
                 settings, frequencies, height, polarization
             )
             site_values = site_data[index]
+            # Finished positions use the Vdirect saved when they were measured
+            # Unfinished positions can show the current Vdirect if there is one
+            if site_values is None:
+                baseline_for_sheet = vdirect
+            else:
+                baseline_for_sheet = vdirect_for_position[index]
 
             # Row 1 contains headings, so frequency index 0 goes in row 2
             for point_index in range(len(frequencies)):
@@ -419,7 +473,10 @@ def export_to_excel(settings, frequencies, vdirect, site_data):
 
                 sheet.cell(row, 1).value = frequencies[point_index]  #A
                 sheet.cell(row, 2).value = polarization              #B
-                sheet.cell(row, 3).value = vdirect[point_index]      #C
+                if baseline_for_sheet is None:
+                    sheet.cell(row, 3).value = None
+                else:
+                    sheet.cell(row, 3).value = baseline_for_sheet[point_index]
 
                 # an unfinished position gets a blank Vsite column
                 if site_values is None:
@@ -690,8 +747,9 @@ active_frequencies = []
 calibrated = False
 vdirect = None
 
-# Each position starts as None, meaning that no Vsite array has been saved
+# Each position keeps the Vdirect that belongs with its Vsite measurement
 site_data = [None] * len(POSITIONS)
+vdirect_for_position = [None] * len(POSITIONS)
 skipped_positions = [False] * len(POSITIONS)
 
 def measure_vsite_hardware(instrument, settings):
@@ -817,6 +875,7 @@ while True:
                     calibrated = False
                     vdirect = None
                     site_data = [None] * len(POSITIONS)
+                    vdirect_for_position = [None] * len(POSITIONS)
                     skipped_positions = [False] * len(POSITIONS)
                     print("Could not configure the VNA:", error)
                     continue
@@ -829,6 +888,7 @@ while True:
             vdirect = None
             # A new setup or calibration invalidates earlier site measurements
             site_data = [None] * len(POSITIONS)
+            vdirect_for_position = [None] * len(POSITIONS)
             skipped_positions = [False] * len(POSITIONS)
 
             # We will check the VNA before restoring a hardware session
@@ -845,6 +905,7 @@ while True:
                     calibrated = saved_data["calibrated"]
                     vdirect = saved_data["vdirect"]
                     site_data = saved_data["site_data"]
+                    vdirect_for_position = saved_data["vdirect_for_position"]
                     skipped_positions = saved_data["skipped_positions"]
                     print("Saved session restored")
                 else:
@@ -891,6 +952,7 @@ while True:
                     calibrated = False
                     vdirect = None
                     site_data = [None] * len(POSITIONS)
+                    vdirect_for_position = [None] * len(POSITIONS)
                     skipped_positions = [False] * len(POSITIONS)
                     print("Could not configure the VNA:", error)
                     continue
@@ -903,6 +965,7 @@ while True:
             vdirect = None
             # A new setup or calibration invalidates earlier site measurements
             site_data = [None] * len(POSITIONS)
+            vdirect_for_position = [None] * len(POSITIONS)
             skipped_positions = [False] * len(POSITIONS)
 
             # We will check the VNA before restoring a hardware session
@@ -920,6 +983,7 @@ while True:
                     calibrated = saved_data["calibrated"]
                     vdirect = saved_data["vdirect"]
                     site_data = saved_data["site_data"]
+                    vdirect_for_position = saved_data["vdirect_for_position"]
                     skipped_positions = saved_data["skipped_positions"]
                     print("Saved session restored")
                 else:
@@ -942,17 +1006,51 @@ while True:
     elif choice == "2a":
         if active_settings is None:
             print("Load a config first.")
+            continue
+
+        # Check whether a new calibration would replace existing measurements
+        has_measurements = vdirect is not None
+        for values in site_data:
+            if values is not None:
+                has_measurements = True
+
+        if has_measurements:
+            answer = input(
+                "A new calibration will clear Vdirect and Vsite. Continue? (y/n): "
+            ).strip().lower()
+            if answer != "y":
+                print("Existing measurements kept")
+                continue
+
+        if simulation_mode:
+            calibration_done = True
         else:
-            # A new calibration makes the old direct measurement unusable
-            calibrated = True
-            vdirect = None
-            # A new setup or calibration invalidates earlier site measurements
-            site_data = [None] * len(POSITIONS)
-            skipped_positions = [False] * len(POSITIONS)
-            save_session(
-                active_settings, calibrated, vdirect, site_data, skipped_positions
-            )
-            print("Simulation: Thru calibration complete.")
+            try:
+                calibration_done = calibrate_thru(vna)
+            except Exception as error:
+                # The VNA calibration may be incomplete after an error
+                calibrated = False
+                save_session(
+                    active_settings, calibrated, vdirect, site_data, skipped_positions
+                )
+                print("THRU calibration failed:", error)
+                continue
+
+        if not calibration_done:
+            print("Calibration canceled. Existing measurements kept.")
+            continue
+
+        # A successful new calibration needs a new Vdirect and Vsite
+        calibrated = True
+        vdirect = None
+        site_data = [None] * len(POSITIONS)
+        vdirect_for_position = [None] * len(POSITIONS)
+        skipped_positions = [False] * len(POSITIONS)
+
+        save_session(
+            active_settings, calibrated, vdirect, site_data, skipped_positions
+        )
+        print("THRU calibration complete. Measure Vdirect next.")
 
     elif choice == "2b":
         if active_settings is None:
@@ -963,6 +1061,7 @@ while True:
             # A new setup or calibration invalidates earlier site measurements
             vdirect = simulate_vdirect(active_frequencies)
             site_data = [None] * len(POSITIONS)
+            vdirect_for_position = [None] * len(POSITIONS)
             skipped_positions = [False] * len(POSITIONS)
             save_session(
                 active_settings, calibrated, vdirect, site_data, skipped_positions
@@ -971,7 +1070,9 @@ while True:
             print("First five values:", vdirect[:5])
 
     elif choice == "3a":
-        if vdirect is None:
+        if not calibrated:
+            print("Run THRU calibration before Vsite measurements.")
+        elif vdirect is None:
             print("Measure Vdirect before starting Vsite measurements.")
         else:
             # Stay in this menu until the operator decides to go back
@@ -1084,6 +1185,8 @@ while True:
                 site_data[chosen_index] = simulate_vsite_max_hold(
                     active_frequencies
                 )
+                # Keep the baseline that belongs to this Vsite measurement
+                vdirect_for_position[chosen_index] = vdirect[:]
                 skipped_positions[chosen_index] = False
                 save_session(
                     active_settings, calibrated, vdirect, site_data, skipped_positions
@@ -1100,7 +1203,8 @@ while True:
             active_settings,
             active_frequencies,
             vdirect,
-            site_data
+            site_data,
+            vdirect_for_position
         )
 
     elif choice == "4b":
