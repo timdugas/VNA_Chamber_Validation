@@ -1016,7 +1016,7 @@ while True:
 
         if has_measurements:
             answer = input(
-                "A new calibration will clear Vdirect and Vsite. Continue? (y/n): "
+                "A new calibration will clears the current Vdirect. Completed Vsite positions are kept. Continue? (y/n): "
             ).strip().lower()
             if answer != "y":
                 print("Existing measurements kept")
@@ -1030,6 +1030,7 @@ while True:
             except Exception as error:
                 # The VNA calibration may be incomplete after an error
                 calibrated = False
+                vdirect = None
                 save_session(
                     active_settings, calibrated, vdirect, site_data, skipped_positions
                 )
@@ -1040,12 +1041,10 @@ while True:
             print("Calibration canceled. Existing measurements kept.")
             continue
 
-        # A successful new calibration needs a new Vdirect and Vsite
+        # New calibration needs a new Vdirect before more Vsite measurements
+        # Earlier positions keep the baselines saved with them
         calibrated = True
         vdirect = None
-        site_data = [None] * len(POSITIONS)
-        vdirect_for_position = [None] * len(POSITIONS)
-        skipped_positions = [False] * len(POSITIONS)
 
         save_session(
             active_settings, calibrated, vdirect, site_data, skipped_positions
@@ -1058,11 +1057,8 @@ while True:
         elif not calibrated:
             print("Run THRU calibration first.")
         else:
-            # A new setup or calibration invalidates earlier site measurements
+            # This Vdirect is for positions measured from now on
             vdirect = simulate_vdirect(active_frequencies)
-            site_data = [None] * len(POSITIONS)
-            vdirect_for_position = [None] * len(POSITIONS)
-            skipped_positions = [False] * len(POSITIONS)
             save_session(
                 active_settings, calibrated, vdirect, site_data, skipped_positions
             )
