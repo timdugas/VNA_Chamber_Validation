@@ -1206,18 +1206,45 @@ while True:
                         print("The existing measurement was kept.")
                         continue
 
-                print("Simulating Vsite for:", location, "-", tx_name)
+                if simulation_mode:
+                    print("Simulating Vsite for:", location, "-", tx_name)
+                    new_site_values = simulate_vsite_max_hold(active_frequencies)
+                else:
+                    print("Measure Vsite for:", location, "-", tx_name)
+                    print("Connect the cablesto the antennas for this position.")
+                    answer = input(
+                        "Type READY when set up, or press Enter to cancel: "
+                    ).strip().upper()
 
-                # Save the new array in the exact slot for this position
-                site_data[chosen_index] = simulate_vsite_max_hold(
-                    active_frequencies
-                )
-                # Keep the baseline that belongs to this Vsite measurement
+                    if answer != "READY":
+                        print("Measurementn canceled. Existing data kept.")
+
+                    try:
+                        new_site_values = measure_vsite_hardware(
+                            vna, active_settings
+                        )
+                    except Exception as error:
+                        print("Vsite measurement failed:", error)
+                        print("Existingndata for this position was kept.")
+                        continue
+
+                    if new_site_values is None:
+                        print("Measurement canceled. Existing data kept.")
+                        continue
+
+                if len(new_site_values) != len(active_frequencies):
+                    print("Wrong Vsite point count. Existing data kept.")
+                    continue
+
+                # Save the trace and the Vdirect used with it
+                site_data[chosen_index] = new_site_values
                 vdirect_for_position[chosen_index] = vdirect[:]
                 skipped_positions[chosen_index] = False
+
                 save_session(
                     active_settings, calibrated, vdirect, site_data, skipped_positions
                 )
+                print("Saved", len(new_site_values), "frequency values.")
 
                 print(
                     "Saved",
