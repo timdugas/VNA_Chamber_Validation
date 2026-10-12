@@ -72,6 +72,21 @@ def load_settings(file_name):
 
     return settings
 
+def config_has_stand_in_values(file_name):
+    # Look for the marker at the top of a config file
+    path = PROJECT_FOLDER / file_name
+
+    try:
+        with path.open("r", encoding="utf-8") as file:
+            for line in file:
+                if line.strip() == "# STAND_IN_VALUES":
+                    return True
+    except OSError:
+        return True
+
+    return False
+
+
 def setttings_are_valid(settings):
     # Every settings file must have all 13 names
     required_names = (
@@ -776,6 +791,11 @@ while True:
     if choice == "1a":
         loaded = load_settings("config_30_200.txt")
         if loaded is not None and setttings_are_valid(loaded):  #only replace active settings if the file loads successfully
+            if config_has_stand_in_values("config_30_200.txt"):
+                print("This config still contains stand-in values.")
+                if not simulation_mode:
+                    print("Enter the real lab values before using the VNA.")
+                    continue
             active_settings = loaded
             active_frequencies = build_frequency_list(active_settings)
 
@@ -786,7 +806,11 @@ while True:
             site_data = [None] * len(POSITIONS)
             skipped_positions = [False] * len(POSITIONS)
 
-            saved_data = load_saved_session(active_settings)
+            # We will check the VNA before restoring a hardware session
+            if simulation_mode:
+                saved_data = load_saved_session(active_settings)
+            else:
+                saved_data = None
 
             if saved_data is not None:
                 answer = input("Resume the saved simulation session (y/n): ")
@@ -816,6 +840,11 @@ while True:
         loaded = load_settings("config_200_1000.txt")
 
         if loaded is not None and setttings_are_valid(loaded):  #only replace active settings if the file loads successfully
+            if config_has_stand_in_values("config_200_1000.txt"):
+                print("This config still contains stand-in values.")
+                if not simulation_mode:
+                    print("Enter the real lab values before using the VNA.")
+                    continue
             active_settings = loaded
             active_frequencies = build_frequency_list(active_settings)
 
@@ -826,7 +855,11 @@ while True:
             site_data = [None] * len(POSITIONS)
             skipped_positions = [False] * len(POSITIONS)
 
-            saved_data = load_saved_session(active_settings)
+            # We will check the VNA before restoring a hardware session
+            if simulation_mode:
+                saved_data = load_saved_session(active_settings)
+            else:
+                saved_data = None
 
             if saved_data is not None:
                 answer = input(
