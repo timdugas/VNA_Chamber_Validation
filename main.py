@@ -1057,12 +1057,43 @@ while True:
         elif not calibrated:
             print("Run THRU calibration first.")
         else:
-            # This Vdirect is for positions measured from now on
-            vdirect = simulate_vdirect(active_frequencies)
+            if simulation_mode:
+                new_vdirect = simulate_vdirect(active_frequencies)
+            else:
+                print("Connect the port 1 and port 2 cable ends directly together.")
+                answer = input(
+                    "Type READY to measure, or press ENTER to cancel: "
+                ).strip().upper()
+
+                if answer != "READY":
+                    print("Vdirect mneasurement canceled.")
+                    continue
+
+                # Once we start a new direct measurement, do not use an old
+                # Vdirect if this measurement fails
+                vdirect = None
+                save_session(
+                    active_settings, calibrated, vdirect, site_data, skipped_positions
+                )
+
+                try:
+                    # Direct measurements should not use a previous max hold trace
+                    vna.write(":CALC1:TRAC1:HOLD OFF")
+                    new_vdirect = measure_one_sweep(
+                        vna, active_settings["sweep_points"]
+                    )
+                except Exception as error:
+                    print("Vdirect measurement failed:", error)
+                    print("Try 2b again before measuring another position")
+                    continue
+
+            # This baseline is for future positions. Earlier positions keep the Vdirect values saved with
+            # their own measurements
+            vdirect = new_vdirect
             save_session(
                 active_settings, calibrated, vdirect, site_data, skipped_positions
             )
-            print("Simulated Vdirect:", len(vdirect), "points")
+            print("Vdirect saved:", len(vdirect), "points")
             print("First five values:", vdirect[:5])
 
     elif choice == "3a":
