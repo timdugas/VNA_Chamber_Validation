@@ -7,6 +7,8 @@ from Ideal_NSA import an_ideal
 from openpyxl import load_workbook
 from datetime import datetime
 import pyvisa
+import math
+
 
 # Measure these locations in this order
 LOCATIONS = ["Right", "Left", "Center", "Front", "Back"]
@@ -580,6 +582,33 @@ def calibrate_thru(instrument):
 
     print("Thru calibration complete.")
     return True
+
+def parse_fdat(reply, expected_points):
+    # FDAT sends two numbers per frequency: measurement, then zero
+    text_values = reply.strip().split(",")
+
+    if len(text_values) != expected_points * 2:
+        raise ValueError("FDAT returned the wrong number of values.")
+
+    measurements = []
+
+    # Step by two so we read each measurement and its following zero
+    for index in range(0, len(text_values), 2):
+        try:
+            measurement = float(text_values[index])
+            second_value = float(text_values[index + 1])
+        except ValueError:
+            raise ValueError("FDAT contains a value that is not a number")
+
+        if not math.isfinite(measurement) or not math.isfinite(second_value):
+            raise ValueError("FDAT contains an invalid number")
+
+        if second_value != 0:
+            raise ValueError("FDAT did not return the expected (measurement, zero) pairs.")
+
+        measurements.append(measurement)
+
+    return measurements
 
 def show_menu():
     print()
