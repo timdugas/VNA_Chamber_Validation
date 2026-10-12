@@ -1,9 +1,11 @@
+from importlib import resources
 from pathlib import Path
 import random
 import json
 from Ideal_NSA import an_ideal
 from openpyxl import load_workbook
 from datetime import datetime
+import pyvisa
 
 # Measure these locations in this order
 LOCATIONS = ["Right", "Left", "Center", "Front", "Back"]
@@ -452,6 +454,46 @@ def show_positions(site_data, skipped_positions):
             status = "Pending"
 
         print(index + 1, "|", location, "|", tx_name, "|", status)
+
+def connect_e5063a():
+    try:
+        manager = pyvisa.ResourceManager()
+        resources = manager.list_resources()
+    except Exception as error:
+        print("Could not start VISA:", error)
+        return None, None
+
+    # Look only at the instruments connected through USB
+    for address in resources:
+        if not address.upper().startswith("USB"):
+            continue
+
+        instrument = None
+
+        try:
+            instrument = manager.open_resource(address)
+            instrument.timeout = 5000
+            instrument.write_termination = "\n"
+            instrument.read_termination = "\n"
+
+            reply = instrument.query("*IDN?").strip()
+
+            # *IDN? separates manufacturer, model, serial, and firmware with commas
+            parts = reply.split(",")
+            if len(parts) >2 and parts[1].strip().upper() == "E5063A":
+                instrument.timeout = 120000
+                print("Found E5063A:", reply)
+                return manager, instrument
+
+        except Exception as error:
+            print("Could not check", address, ":", error)
+
+        if instrument is not None:
+            instrument.close()
+
+    manager.close()
+    print("No E5063A found over USB.")
+    return None, None
 
 def show_menu():
     print()
