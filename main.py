@@ -1,3 +1,4 @@
+from ftplib import error_reply
 from importlib import resources
 from pathlib import Path
 import random
@@ -541,6 +542,44 @@ def configure_vna(instrument, settings):
         raise RuntimeError("The VNA rejected a setting: " + error_reply)
 
     print("VNA settings applied.")
+
+def calibrate_thru(instrument):
+    print("Connect port 1 and port 2 cable ends.")
+    answer = input("Type READY when connected, or press ENTER to cancel: ").strip().upper()
+
+    if answer != "READY":
+        print("Calibration canceled.")
+        return False
+
+    # Clear any unfinished calibration measurement, then select s21 thru
+    instrument.write(":INIT:CONT OFF")
+    instrument.write(":SENS1:CORR:COLL:CLE")
+    instrument.write(":SENS1:CORR:COLL:METH:THRU 2,1")
+    instrument.write(":SENS1:CORR:COLL:THRU 2,1")
+
+    # The thru measurement must finish before we save its coefficients
+    if instrument.query("*OPC?").strip() != "1":
+        raise RuntimeError("The thru measurement did not finish.")
+
+    instrument.write(":SENS1:CORR:COLL:SAVE")
+    if instrument.query("*OPC?").strip() != "1"
+        raise RuntimeError("The thru calibration did not save.")
+
+    instrument.write(":SENS1:CORR:STAT ON")
+
+    error_reply = instrument.query(":SYST:ERR?").strip()
+    if int(error_reply.split(",", 1)[0]) != 0:
+        raise RuntimeError("VNA calibration error: " + error_reply)
+
+    correction_on = instrument.query(":SENS1:CORR:STAT?").strip()
+    type_reply = instrument.query(":SENS1:CORR:TYPE1?").strip()
+    calibration_type = type_reply.split(",", 1)[0].strip().strip('"').upper()
+
+    if correction_on not in ("1", "+1") or calibration_type != "RESPT":
+        raise RuntimeError("S21 thru correction is not active.")
+
+    print("Thru calibration complete.")
+    return True
 
 def show_menu():
     print()
