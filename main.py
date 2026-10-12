@@ -635,9 +635,9 @@ def measure_one_sweep(instrument, expected_points):
 
         return measurements
 
-finally:
-    # This runs even if the query fails
-    instrument.write(":INIT1:CONT OFF")
+    finally:
+        # This runs even if the query fails
+        instrument.write(":INIT1:CONT OFF")
 
 def show_menu():
     print()
