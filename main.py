@@ -11,6 +11,7 @@ from openpyxl import load_workbook
 from datetime import datetime
 import pyvisa
 import math
+import time
 
 
 # Measure these locations in this order
@@ -671,6 +672,74 @@ vdirect = None
 # Each position starts as None, meaning that no Vsite array has been saved
 site_data = [None] * len(POSITIONS)
 skipped_positions = [False] * len(POSITIONS)
+
+def measure_vsite_hardware(instrument, settings):
+    while True:
+        try:
+            scan_seconds = int(input("Capture time in seconds (0 to cancel): "))
+        except ValueError:
+            print("Enter a whole number.")
+            continue
+
+        if scan_seconds == 0:
+            return None
+        if scan_seconds > 0:
+            break
+
+        print("Enter a positive number of seconds.")
+
+    peaks = None
+    total_sweeps = 0
+
+    # Show max hold on the VNA and start with an empty hold history
+    instrument.write(":CALC1:TRAC1:HOLD MAX")
+
+    try:
+        instrument.write(":CALC1:TRAC1:HOLD: CLE")
+
+        while True:
+            input("Place the receiving antenna at 1m. Press Enter to start moving it...")
+
+            end_time = time.monotonic() + scan_seconds
+            sweeps_this_pass = 0
+
+            # Keep taking complete sweeps during this height scan
+            while time.monotonic() < end_time or sweeps_this_pass == 0:
+                values = measure_one_sweep(instrument, settings["sweep_points"])
+
+                if peaks is None:
+                    peaks = values.copy()
+                else:
+                    # Each list index represents the same frequency every sweep
+                    for index in range(len(peaks)):
+                        if values[index]  > peaks[index]:
+                            peaks[index] = values[index]
+
+                sweeps_this_pass += 1
+                total_sweeps += 1
+
+            print("Complete sweeps captured:", total_sweeps)
+
+            while True:
+                answer = input(
+                    "Full 1m to 4m travel completed? "
+                    "[y] save, or [r] repeat, [c] cancel: "
+                ).strip().lower()
+
+                if answer in ("y", "r", "c"):
+                    break
+                print("Enter y, r, or c.")
+
+            if answer == "y":
+                return peaks
+            if answer == "c":
+                return None
+
+            print("Return the antenna to 1m for another pass.")
+
+    finally:
+        # Turn off display hold even if a sweep or query fails
+        instrument.write(":CALC1:TRAC1:HOLD OFF")
 
 while True:
     show_menu()
