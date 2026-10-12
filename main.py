@@ -3,6 +3,9 @@ from importlib import resources
 from pathlib import Path
 import random
 import json
+
+from pip._internal.models import installation_report
+
 from Ideal_NSA import an_ideal
 from openpyxl import load_workbook
 from datetime import datetime
@@ -531,7 +534,7 @@ def configure_vna(instrument, settings):
     instrument.write(":DISP:WIND1:TRAC1:Y:PDIV " + str(settings["scale_factor_db"]))
     instrument.write(":DISP:WIND1:TRAC1:Y:RLEV" + str(settings["reference_value_db"]))
 
-    instrument.write(":TRIG:SOUR INT")
+    instrument.write(":TRIG:SOUR BUS")
     instrument.write(":FORM:DATA: ASC")
 
     # Wait for the settings to finish, then check for a VNA error
@@ -609,6 +612,32 @@ def parse_fdat(reply, expected_points):
         measurements.append(measurement)
 
     return measurements
+
+def measure_one_sweep(instrument, expected_points):
+    # BUS means the VNA waits for our trigger command
+    instrument.write(":TRIG:SOUR BUS")
+    instrument.write(":INIT1:CONT ON")
+
+    try:
+        instrument.write(":TRIG:SING")
+
+        # Do not read the trace until the whole sweep is finished
+        if instrument.query("*OPC?").strip() != "1":
+            raise RuntimeError("The VNA sweep did not finish.")
+
+        instrument.write(":FORM:DATA ASC")
+        reply = instrument.query(":CALC1:TRAC1:DATA:FDAT?")
+        measurements = parse_fdat(reply, expected_points)
+
+        error_reply = instrument.query(":SYST:ERR?").strip()
+        if int(error_reply.split(",", 1)[0]) != 0:
+            raise RuntimeError("VNA sweep error: " + error_reply)
+
+        return measurements
+
+finally:
+    # This runs even if the query fails
+    instrument.write(":INIT1:CONT OFF")
 
 def show_menu():
     print()
