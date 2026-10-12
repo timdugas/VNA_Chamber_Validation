@@ -87,7 +87,7 @@ def config_has_stand_in_values(file_name):
     return False
 
 
-def setttings_are_valid(settings):
+def settings_are_valid(settings):
     # Every settings file must have all 13 names
     required_names = (
         "start_frequency_mhz",
@@ -526,7 +526,7 @@ def connect_e5063a():
 def configure_vna(instrument, settings):
     # Clear old command errors and stop the current sweep
     instrument.write("*CLS")
-    insturment.write(":INIT1:CONT OFF")
+    instrument.write(":INIT1:CONT OFF")
     instrument.write(":CALC1:TRAC1:HOLD OFF")
 
     # Measure transmission from port 1 to port 2 as log magnitude
@@ -539,25 +539,25 @@ def configure_vna(instrument, settings):
 
     # The VNA uses Hz, our settings file uses MHz
     start_hz = settings["start_frequency_mhz"] * 1000000
-    stop_hz = settings("stop_frequency_mhz") * 1000000
+    stop_hz = settings["stop_frequency_mhz"] * 1000000
 
     instrument.write(":SENS1:SWE:TYPE LIN")
-    instrument.write("SENS1:FREQ:STAR " + str(start_hz))
+    instrument.write(":SENS1:FREQ:STAR " + str(start_hz))
     instrument.write(":SENS1:FREQ:STOP " + str(stop_hz))
     instrument.write(":SENS1:SWE:POIN " + str(settings["sweep_points"]))
 
     # Turn off automatic IF bandwidth so our chosen value is used
     instrument.write(":SENS1:BWA OFF")
     instrument.write(":SENS1:BAND " + str(settings["if_bandwidth_hz"]))
-    instrument.write(":SOUR1:POW " + str(settings["reference_value_db"]))
+    instrument.write(":SOUR1:POW " + str(settings["vna_power_dbm"]))
 
     # These three commands set the display grid
     instrument.write(":DISP:WIND1:Y:DIV " + str(settings["number_of_divisions"]))
     instrument.write(":DISP:WIND1:TRAC1:Y:PDIV " + str(settings["scale_factor_db"]))
-    instrument.write(":DISP:WIND1:TRAC1:Y:RLEV" + str(settings["reference_value_db"]))
+    instrument.write(":DISP:WIND1:TRAC1:Y:RLEV " + str(settings["reference_value_db"]))
 
     instrument.write(":TRIG:SOUR BUS")
-    instrument.write(":FORM:DATA: ASC")
+    instrument.write(":FORM:DATA ASC")
 
     # Wait for the settings to finish, then check for a VNA error
     if instrument.query("*OPC?").strip() != "1":
@@ -663,7 +663,7 @@ def measure_one_sweep(instrument, expected_points):
 
 def show_menu():
     print()
-    print("CHAMBER VALIDAION AUTOMATION")
+    print("CHAMBER VALIDATION AUTOMATION")
     print("=" * 50)
     print("[1] INITIALIZATION & CONFIGURATION")
     print("   1a. Load 30-200 MHz Config")
@@ -716,7 +716,7 @@ def measure_vsite_hardware(instrument, settings):
     instrument.write(":CALC1:TRAC1:HOLD MAX")
 
     try:
-        instrument.write(":CALC1:TRAC1:HOLD: CLE")
+        instrument.write(":CALC1:TRAC1:HOLD:CLE")
 
         while True:
             input("Place the receiving antenna at 1m. Press Enter to start moving it...")
@@ -790,12 +790,37 @@ while True:
 
     if choice == "1a":
         loaded = load_settings("config_30_200.txt")
-        if loaded is not None and setttings_are_valid(loaded):  #only replace active settings if the file loads successfully
+        if loaded is not None and settings_are_valid(loaded):  #only replace active settings if the file loads successfully
             if config_has_stand_in_values("config_30_200.txt"):
                 print("This config still contains stand-in values.")
                 if not simulation_mode:
                     print("Enter the real lab values before using the VNA.")
                     continue
+
+            if not simulation_mode:
+                print("Settings to send to the VNA:")
+                for name, value in loaded.items():
+                    print(name, "=", value)
+
+                answer = input("Send these settings to the VNA? (y/n): ")
+                if answer.strip().lower() != "y":
+                    print("VNA settings were not changed.")
+                    continue
+
+                try:
+                    configure_vna(vna, loaded)
+                except Exception as error:
+                    # The VNA may have received only some settings
+                    # Do not keep an earlier session active after an error
+                    active_settings = None
+                    active_frequencies = []
+                    calibrated = False
+                    vdirect = None
+                    site_data = [None] * len(POSITIONS)
+                    skipped_positions = [False] * len(POSITIONS)
+                    print("Could not configure the VNA:", error)
+                    continue
+
             active_settings = loaded
             active_frequencies = build_frequency_list(active_settings)
 
@@ -839,12 +864,37 @@ while True:
     elif choice == "1b":
         loaded = load_settings("config_200_1000.txt")
 
-        if loaded is not None and setttings_are_valid(loaded):  #only replace active settings if the file loads successfully
+        if loaded is not None and settings_are_valid(loaded):  #only replace active settings if the file loads successfully
             if config_has_stand_in_values("config_200_1000.txt"):
                 print("This config still contains stand-in values.")
                 if not simulation_mode:
                     print("Enter the real lab values before using the VNA.")
                     continue
+
+            if not simulation_mode:
+                print("Settings to send to the VNA:")
+                for name, value in loaded.items():
+                    print(name, "=", value)
+
+                answer = input("Send these settings to the VNA? (y/n): ")
+                if answer.strip().lower() != "y":
+                    print("VNA settings were not changed.")
+                    continue
+
+                try:
+                    configure_vna(vna, loaded)
+                except Exception as error:
+                    # The VNA may have received only some settings
+                    # Do not keep an earlier session active after an error
+                    active_settings = None
+                    active_frequencies = []
+                    calibrated = False
+                    vdirect = None
+                    site_data = [None] * len(POSITIONS)
+                    skipped_positions = [False] * len(POSITIONS)
+                    print("Could not configure the VNA:", error)
+                    continue
+
             active_settings = loaded
             active_frequencies = build_frequency_list(active_settings)
 
