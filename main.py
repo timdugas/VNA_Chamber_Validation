@@ -396,7 +396,7 @@ def check_excel_template(settings, frequencies):
     finally:
         workbook.close()
 
-def export_to_excel(settings, frequencies, vdirect, site_data):
+def export_to_excel(settings, frequencies, vdirect, site_data, vdirect_for_position):
     if settings is None:
         print("Load settings before exporting.")
         return
