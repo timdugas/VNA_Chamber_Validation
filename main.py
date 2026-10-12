@@ -1,11 +1,6 @@
-from ftplib import error_reply
-from importlib import resources
 from pathlib import Path
 import random
 import json
-
-from pip._internal.models import installation_report
-
 from Ideal_NSA import an_ideal
 from openpyxl import load_workbook
 from datetime import datetime
@@ -176,7 +171,12 @@ def simulate_vsite_max_hold(frequencies):
     return peak_values
 
 def save_session(settings, calibrated, vdirect, site_data, skipped_positions):
-    # Use a different file for each frequency range
+    # Keep practice measurements separate from VNA measurements
+    if simulation_mode:
+        session_mode = "simulation"
+    else:
+        session_mode = "hardware"
+
     file_name = (
         "session_"
         + str(settings["start_frequency_mhz"])
@@ -203,6 +203,12 @@ def save_session(settings, calibrated, vdirect, site_data, skipped_positions):
         print("Could not save the session:", error)
 
 def load_saved_session(settings):
+    # Keep practice measurements separate from VNA measurements
+    if simulation_mode:
+        session_mode = "simulation"
+    else:
+        session_mode = "hardware"
+
     file_name = (
         "session_"
         + str(settings["start_frequency_mhz"])
@@ -740,6 +746,28 @@ def measure_vsite_hardware(instrument, settings):
     finally:
         # Turn off display hold even if a sweep or query fails
         instrument.write(":CALC1:TRAC1:HOLD OFF")
+
+# Try to find the VNA when the program starts
+visa_manager, vna = connect_e5063a()
+
+if vna is None:
+    # Close the VISA manager if it opened but found no VNA
+    if visa_manager is not None:
+        visa_manager.close()
+        visa_manager = None
+
+    print("No E5063A was found over USB.")
+    answer = input("Use simulation mode? (y/n): ").strip().lower()
+
+    if answer != "y":
+        print("Program stopped.")
+        raise SystemExit
+
+    simulation_mode = True
+    print("Simulation mode is on.")
+else:
+    simulation_mode = False
+    print("E5063A connected. Hardware mode is on.")
 
 while True:
     show_menu()
