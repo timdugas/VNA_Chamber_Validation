@@ -562,7 +562,7 @@ def calibrate_thru(instrument):
         raise RuntimeError("The thru measurement did not finish.")
 
     instrument.write(":SENS1:CORR:COLL:SAVE")
-    if instrument.query("*OPC?").strip() != "1"
+    if instrument.query("*OPC?").strip() != "1":
         raise RuntimeError("The thru calibration did not save.")
 
     instrument.write(":SENS1:CORR:STAT ON")
