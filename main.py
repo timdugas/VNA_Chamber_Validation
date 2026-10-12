@@ -495,6 +495,53 @@ def connect_e5063a():
     print("No E5063A found over USB.")
     return None, None
 
+def configure_vna(instrument, settings):
+    # Clear old command errors and stop the current sweep
+    instrument.write("*CLS")
+    insturment.write(":INIT1:CONT OFF")
+    instrument.write(":CALC1:TRAC1:HOLD OFF")
+
+    # Measure transmission from port 1 to port 2 as log magnitude
+    instrument.write(":CALC1:PAR1:DEF S21")
+    instrument.write(":CALC1:PAR1:SEL")
+    instrument.write(":CALC1:TRAC1:FORM MLOG")
+    instrument.write(":CALC1:TRAC1:MATH:FUNC NORM")
+    instrument.write(":CALC1:TRAC1:SMO OFF")
+    instrument.write(":SENS1:AVER OFF")
+
+    # The VNA uses Hz, our settings file uses MHz
+    start_hz = settings["start_frequency_mhz"] * 1000000
+    stop_hz = settings("stop_frequency_mhz") * 1000000
+
+    instrument.write(":SENS1:SWE:TYPE LIN")
+    instrument.write("SENS1:FREQ:STAR " + str(start_hz))
+    instrument.write(":SENS1:FREQ:STOP " + str(stop_hz))
+    instrument.write(":SENS1:SWE:POIN " + str(settings["sweep_points"]))
+
+    # Turn off automatic IF bandwidth so our chosen value is used
+    instrument.write(":SENS1:BWA OFF")
+    instrument.write(":SENS1:BAND " + str(settings["if_bandwidth_hz"]))
+    instrument.write(":SOUR1:POW " + str(settings["reference_value_db"]))
+
+    # These three commands set the display grid
+    instrument.write(":DISP:WIND1:Y:DIV " + str(settings["number_of_divisions"]))
+    instrument.write(":DISP:WIND1:TRAC1:Y:PDIV " + str(settings["scale_factor_db"]))
+    instrument.write(":DISP:WIND1:TRAC1:Y:RLEV" + str(settings["reference_value_db"]))
+
+    instrument.write(":TRIG:SOUR INT")
+    instrument.write(":FORM:DATA: ASC")
+
+    # Wait for the settings to finish, then check for a VNA error
+    if instrument.query("*OPC?").strip() != "1":
+        raise RuntimeError("The VNA did not finish applying its settings.")
+
+    error_reply = instrument.query(":SYST:ERR?").strip()
+    error_code = int(error_reply.split(",", 1)[0])
+    if error_code != 0:
+        raise RuntimeError("The VNA rejected a setting: " + error_reply)
+
+    print("VNA settings applied.")
+
 def show_menu():
     print()
     print("CHAMBER VALIDAION AUTOMATION")
