@@ -1,3 +1,4 @@
+
 from pathlib import Path
 import random
 import json
@@ -451,6 +452,10 @@ def export_to_excel(settings, frequencies, vdirect, site_data, vdirect_for_posit
 
     # data_only=False keeps the template's formulas as formulas
     workbook = load_workbook(template_path, read_only=False, data_only=False)
+
+    #removed old filters that cause Excel to try to repair the workbook
+    for sheet in workbook.worksheets:
+        sheet.auto_filter.ref = None
 
     try:
         for index in range(len(POSITIONS)):
