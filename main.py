@@ -624,7 +624,7 @@ def configure_vna(instrument, settings):
     instrument.write(":FORM:DATA ASC")
 
     # Wait for the settings to finish, then check for a VNA error
-    if instrument.query("*OPC?").strip() != "1":
+    if instrument.query("*OPC?").strip() != "+1":
         raise RuntimeError("The VNA did not finish applying its settings.")
 
     error_reply = instrument.query(":SYST:ERR?").strip()
@@ -649,11 +649,11 @@ def calibrate_thru(instrument):
     instrument.write(":SENS1:CORR:COLL:THRU 2,1")
 
     # The thru measurement must finish before we save its coefficients
-    if instrument.query("*OPC?").strip() != "1":
+    if instrument.query("*OPC?").strip() != "+1":
         raise RuntimeError("The thru measurement did not finish.")
 
     instrument.write(":SENS1:CORR:COLL:SAVE")
-    if instrument.query("*OPC?").strip() != "1":
+    if instrument.query("*OPC?").strip() != "+1":
         raise RuntimeError("The thru calibration did not save.")
 
     instrument.write(":SENS1:CORR:STAT ON")
@@ -708,7 +708,7 @@ def measure_one_sweep(instrument, expected_points):
         instrument.write(":TRIG:SING")
 
         # Do not read the trace until the whole sweep is finished
-        if instrument.query("*OPC?").strip() != "1":
+        if instrument.query("*OPC?").strip() != "+1":
             raise RuntimeError("The VNA sweep did not finish.")
 
         instrument.write(":FORM:DATA ASC")
